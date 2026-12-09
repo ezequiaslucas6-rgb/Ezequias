@@ -1,18 +1,13 @@
-// Integração com o app "Minhas Finanças" (Supabase, função public.api()).
-// O assistente entra com o PIN do usuário (como o app faz), guarda o token e chama:
-//   carregar -> categorias, guia, renda, metas, lançamentos e compras no cartão
-//   salvar   -> novo gasto (uid evita lançar em dobro)
-// Sem internet, o gasto fica em finance_queue e é reenviado a cada 10 min.
-import { config } from './config.js';
-
-const SIX_HOURS = 6 * 3600_000;
-const TEN_MIN = 10 * 60_000;
+// Regras do app "Minhas Finanças" usadas pelo assistente: categorias, tipos (50-30-20)
+// e o resumo do mês (gastos à vista + parcela do mês das compras no cartão), igual ao app.
 export const TIPOS = ['Necessidade', 'Desejo', 'Poupança/Dívida'];
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const mesNum = (m) => { const [y, mm] = m.split('-').map(Number); return y * 12 + mm - 1; };
+const mesNum = (m) => { const [y, mm] = String(m).split('-').map(Number); return y * 12 + mm - 1; };
 const parcBase = (c) => Math.floor((c.valor * 100) / c.parcelas) / 100;
 const parcela = (c, k) => { const b = parcBase(c); return k === 0 ? Math.round((c.valor - b * (c.parcelas - 1)) * 100) / 100 : b; };
+const parcelaNoMes = (c, m) => { const k = mesNum(m) - mesNum(c.mes); return k >= 0 && k < c.parcelas ? k : -1; };
+const r2 = (n) => Math.round(n * 100) / 100;
 
 /** Ajusta a categoria para uma da lista do app (sem acento/maiúscula); senão "Outros". */
 export function resolveCategory(cats, cat) {
@@ -25,53 +20,33 @@ export function resolveCategory(cats, cat) {
 
 export const typeOf = (guia, cat) => { const g = guia.find((x) => x.cat === cat); return g && TIPOS.includes(g.tipo) ? g.tipo : ''; };
 
-/** Resumo do mês igual ao app: gastos à vista + parcela do mês das compras no cartão. */
+/**
+ * Resumo do mês igual ao app: gastos à vista + parcela do mês das compras no cartão.
+ * d = { lancamentos: [{data, cat, tipo, valor}], compras: [{mes, valor, parcelas, cat, tipo}] }
+ * Retorna { renda, total, cartao, qtd, porTipo, porCat, metas: {Necessidade: 0.5, ...} }.
+ */
 export function computeResumo(d, mes, cache) {
-  const tipoDe = (cat) => typeOf(cache.guia, cat);
-  const resolveCat = (cat) => resolveCategory(cache.categorias, cat);
-
-  function prepare(l) {
-    const cat = resolveCat(l.cat);
-    return { data: l.data, desc: l.desc, cat, sub: l.sub || '', tipo: tipoDe(cat), valor: Math.round(l.valor * 100) / 100 };
+  const tipoReal = (l) => (TIPOS.includes(l.tipo) ? l.tipo : typeOf(cache.guia, l.cat));
+  const itens = (d.lancamentos || [])
+    .filter((l) => String(l.data).slice(0, 7) === mes)
+    .map((l) => ({ cat: l.cat || 'Outros', tipo: l.tipo, valor: Number(l.valor) || 0, cartao: false }));
+  for (const c of d.compras || []) {
+    const k = parcelaNoMes(c, mes);
+    if (k >= 0) itens.push({ cat: c.cat || 'Outros', tipo: c.tipo, valor: parcela(c, k), cartao: true });
   }
-
-  /** Lança uma despesa. Retorna {ok, cat, tipo} ou {ok:false, queued:true, erro}. */
-  async function lancar(lancamento, ref) {
-    if (!enabled) return { ok: false, disabled: true };
-    await refresh();
-    const l = prepare(lancamento);
-    const uid = String(ref).slice(0, 64);
-    try {
-      absorb(await call('salvar', { uid, ...l }));
-      db.financeEnqueue(uid, l);
-      db.financeDone(uid);
-      return { ok: true, cat: l.cat, tipo: l.tipo };
-    } catch (err) {
-      db.financeEnqueue(uid, l, err.message);
-      return { ok: false, queued: true, erro: err.message, cat: l.cat, tipo: l.tipo };
-    }
+  const porTipo = {};
+  const porCat = {};
+  let total = 0;
+  let cartao = 0;
+  for (const l of itens) {
+    total += l.valor;
+    if (l.cartao) cartao += l.valor;
+    const t = tipoReal(l);
+    if (t) porTipo[t] = (porTipo[t] || 0) + l.valor;
+    porCat[l.cat] = (porCat[l.cat] || 0) + l.valor;
   }
-
-  /** Reenvia a fila (chamado pelo agendador a cada minuto; age a cada 10 min). */
-  async function tick(force = false) {
-    if (!enabled) return;
-    if (!force && Date.now() - lastFlush < TEN_MIN) return;
-    lastFlush = Date.now();
-    for (const item of db.financePending()) {
-      try {
-        absorb(await call('salvar', { uid: item.ref, ...item.payload }));
-        db.financeDone(item.ref);
-      } catch (err) {
-        db.financeFail(item.ref, err.message);
-        break;
-      }
-    }
-  }
-
-  async function resumo(mes) {
-    const d = absorb(await call('carregar'));
-    return computeResumo(d, mes, cache);
-  }
-
-  return { enabled, refresh, lancar, tick, resumo, categories: () => cache };
+  for (const k of Object.keys(porTipo)) porTipo[k] = r2(porTipo[k]);
+  for (const k of Object.keys(porCat)) porCat[k] = r2(porCat[k]);
+  const metas = Object.fromEntries(TIPOS.map((t, i) => [t, Number(cache.metas?.[i]) || 0]));
+  return { renda: Number(cache.renda) || 0, total: r2(total), cartao: r2(cartao), qtd: itens.length, porTipo, porCat, metas };
 }
