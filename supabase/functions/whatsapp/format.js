@@ -3,7 +3,7 @@ import { config } from './config.js';
 const nf = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** R$ 1.234,56 (sem espaço não-separável) */
-export const brl = (n) => nf.format(n).replace(/ /g, ' ');
+export const brl = (n) => nf.format(n).replace(/\u00a0/g, ' ');
 
 export const hasAmount = (a) => typeof a === 'number' && Number.isFinite(a);
 
