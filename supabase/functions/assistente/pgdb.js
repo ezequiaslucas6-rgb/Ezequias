@@ -1,4 +1,4 @@
-// Mesma "interface de banco" usada pelo assistente no Termux, agora em cima do Postgres do Supabase.
+// "Interface de banco" do assistente em cima do Postgres do Supabase.
 // Cada instância enxerga só os dados de um usuário do app ("Eu" ou "Esposa").
 const iso = (d) => (d instanceof Date ? d.toISOString() : d ?? null);
 
@@ -133,7 +133,7 @@ export function makeDb(sql, usuario) {
   };
 }
 
-/** true se a mensagem do WhatsApp é nova (e já a marca como processada). */
+/** true se a mensagem do Telegram é nova (e já a marca como processada). */
 export async function markProcessed(sql, id) {
   const r = await sql`insert into bot_mensagens (id) values (${id}) on conflict do nothing`;
   return r.count > 0;
@@ -141,5 +141,5 @@ export async function markProcessed(sql, id) {
 
 /** Usuários do app com telefone cadastrado. */
 export async function listUsers(sql) {
-  return sql`select id, nome, telefone, wa_id from usuarios where coalesce(telefone, '') <> '' order by id desc`;
+  return sql`select id, nome, telefone, telegram_id from usuarios where coalesce(telefone, '') <> '' order by id desc`;
 }

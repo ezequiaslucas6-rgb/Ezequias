@@ -1,4 +1,4 @@
-// Regras de negócio: transforma o JSON do Gemini em registros no SQLite e monta as respostas.
+// Regras de negócio: transforma o JSON do Gemini em registros no banco e monta as respostas.
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import { amountLabel, brl, clean, hasAmount, highValueTag, normalize } from './format.js';
@@ -230,7 +230,7 @@ export function createHandlers({ db, ai, user, finance = null, historyStore = nu
   }
 
   async function registerExpense(a) {
-    if (!finance?.enabled) return '💸 O app Minhas Finanças ainda não está conectado (falta FINANCE_PIN no .env).';
+    if (!finance?.enabled) return '💸 O app Minhas Finanças ainda não está conectado .';
     const desc = shortTitle(a.title, 50) || 'Gasto';
     const textAmount = parseAmountFromText(currentText);
     const valor = hasAmount(a.amount) && a.amount > 0 ? round2(a.amount) : textAmount ? round2(textAmount) : null;
@@ -246,7 +246,7 @@ export function createHandlers({ db, ai, user, finance = null, historyStore = nu
   }
 
   async function consultFinance(a) {
-    if (!finance?.enabled) return '💸 O app Minhas Finanças ainda não está conectado (falta FINANCE_PIN no .env).';
+    if (!finance?.enabled) return '💸 O app Minhas Finanças ainda não está conectado .';
     const now = clock();
     const range = monthRangeFromRef(a.month_ref) ?? monthRange(now);
     const mes = `${range.label.slice(3)}-${range.label.slice(0, 2)}`;
@@ -317,7 +317,7 @@ export function createHandlers({ db, ai, user, finance = null, historyStore = nu
   }
 
   /**
-   * @param {{text?: string, media?: object, timestamp?: number}} msg  timestamp em segundos (do WhatsApp)
+   * @param {{text?: string, media?: object, timestamp?: number}} msg  timestamp em segundos (da mensagem)
    * @returns {Promise<string>} texto a enviar de volta
    */
   // Memória curta da conversa (últimas trocas, até 20 min) para entender respostas como "25 reais".

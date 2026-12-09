@@ -39,7 +39,7 @@ function buildResponseSchema(categorias) {
     type: Type.OBJECT,
     properties: {
       actions: { type: Type.ARRAY, items: buildActionSchema(categorias) },
-      reply_message: { type: Type.STRING, description: 'Resposta curta e natural para o WhatsApp, em português do Brasil.' },
+      reply_message: { type: Type.STRING, description: 'Resposta curta e natural para o Telegram, em português do Brasil.' },
     },
     required: ['actions', 'reply_message'],
   };
@@ -60,7 +60,7 @@ ${guia}`;
 export function buildSystemInstruction(now, fin = null) {
   const off = offsetString(now);
   const t = (hhmm) => `T${hhmm}:00${off}`;
-  return `Você é o assistente pessoal de lembretes e tarefas de UM único usuário, que fala com você pelo WhatsApp (português do Brasil).
+  return `Você é o assistente pessoal de lembretes e tarefas de UM único usuário, que fala com você pelo Telegram (português do Brasil).
 Sua única saída é um JSON que obedece ao schema. Nunca escreva texto fora do JSON.
 
 ## Data e hora atuais

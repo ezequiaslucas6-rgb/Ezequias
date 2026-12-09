@@ -16,14 +16,8 @@ export const config = {
   defaultReminderTime: time(env('DEFAULT_REMINDER_TIME'), '09:00'),
   advanceDays: Math.max(1, Math.round(num(env('ADVANCE_DAYS'), 2))),
 
-  // WhatsApp Cloud API (Meta)
-  waToken: env('WA_TOKEN'),
-  waPhoneId: env('WA_PHONE_NUMBER_ID'),
-  waVerifyToken: env('WA_VERIFY_TOKEN'),
-  waAppSecret: env('WA_APP_SECRET'),
-  waTemplate: env('WA_TEMPLATE', 'lembrete_assistente'),
-  waTemplateLang: env('WA_TEMPLATE_LANG', 'pt_BR'),
-  graphVersion: env('GRAPH_VERSION', 'v23.0'),
+  // Telegram (token do @BotFather)
+  tgToken: env('TELEGRAM_BOT_TOKEN'),
   cronSecret: env('CRON_SECRET'),
   dbUrl: env('SUPABASE_DB_URL'),
 };

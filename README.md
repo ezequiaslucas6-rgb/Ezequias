@@ -62,33 +62,33 @@ select definir_pin('Esposa', '5678', 'Nome dela');
 **Segurança:** as tabelas têm RLS ligado e nenhuma permissão para o público; a chave *publishable* em `config.js` só consegue chamar a função `api()`, que exige login. O PIN fica guardado só como hash bcrypt, o token de sessão só como SHA-256, e 8 tentativas erradas bloqueiam o usuário por 15 minutos. `definir_pin` **não** pode ser chamada pelo app, só pelo SQL Editor.
 Nunca coloque no repositório a chave `service_role` / *secret* nem a senha do banco.
 
-### Assistente no WhatsApp + Contas a pagar (versão 4.0)
+### Assistente no Telegram + Contas a pagar (versão 4.1)
 
-O assistente de lembretes, tarefas e boletos roda **dentro deste Supabase**, no WhatsApp oficial (Cloud API da Meta). Não precisa de celular ligado nem de Termux.
+O assistente de lembretes, tarefas e boletos roda **dentro deste Supabase**, num bot oficial do Telegram. Não precisa de celular ligado, Termux nem conta na Meta.
 
 ```
-Você / Esposa ─ WhatsApp ─► Meta ─ webhook ─► função "whatsapp" (Edge Function) ─► Gemini
-                                                   │  grava em bot_tarefas / bot_lembretes / lancamentos
-pg_cron (a cada minuto) ─────────────────────────► função "whatsapp?cron=1" ─► lembretes e resumos
+Você / Esposa ─ Telegram ─ webhook ─► função "assistente" (Edge Function) ─► Gemini
+                                            │  grava em bot_tarefas / bot_lembretes / lancamentos
+pg_cron (a cada minuto) ──────────────────► função "assistente?cron=1" ─► lembretes e resumos
 App ─ RPC api_contas ─► seção "Contas a pagar" no Início (listar, + Conta, marcar paga, excluir)
 ```
 
-- Cada pessoa fala com o bot do próprio WhatsApp; os gastos entram no app com o nome dela.
-- Boletos cadastrados pelo WhatsApp (foto, PDF, áudio ou texto) ou pelo **+ Conta** do app aparecem para os dois em **Contas a pagar**.
+- Na primeira conversa o bot pede **"Compartilhar meu número"**; o número precisa estar em `usuarios.telefone` (só assim ele responde). Os gastos entram no app com o nome de quem mandou.
+- Aceita texto, áudio, foto e PDF. Menu: `/hoje`, `/semana`, `/pendencias`, `/financas`.
+- Boletos cadastrados pelo bot ou pelo **+ Conta** do app aparecem para os dois em **Contas a pagar**.
 - Marcar como paga (no app ou dizendo "paguei a conta de luz") encerra os avisos e lança o gasto uma única vez (`uid` = `boleto:<grupo>`).
 
 **Instalação**
-1. Rode no SQL Editor `supabase/migrations/20261209000000_assistente_whatsapp.sql` e cadastre os telefones (DDI+DDD, só dígitos):
+1. Rode no SQL Editor `20261209000000_assistente_whatsapp.sql` e `20261209000100_assistente_telegram.sql`, e cadastre os telefones (DDI+DDD, só dígitos):
    ```sql
    update usuarios set telefone = '55DDNUMERO' where id = 'Eu';
    update usuarios set telefone = '55DDNUMERO' where id = 'Esposa';
    ```
-2. Publique a função `supabase/functions/whatsapp` com **Verify JWT desligado** e cadastre os segredos: `GEMINI_API_KEY`, `GEMINI_MODEL` (ex.: `gemini-3.5-flash-lite`), `WA_TOKEN`, `WA_PHONE_NUMBER_ID`, `WA_VERIFY_TOKEN`, `WA_APP_SECRET`, `CRON_SECRET` (e opcionais `HIGH_VALUE_ALERT_THRESHOLD`, `MORNING_SUMMARY_TIME`, `WEEKLY_SUMMARY_TIME`, `MONTHLY_SUMMARY_TIME`).
-3. Na Meta (developers.facebook.com → app → WhatsApp → Configuração): webhook `https://eugdnwdhhzcqmdlszwzj.supabase.co/functions/v1/whatsapp`, token de verificação = `WA_VERIFY_TOKEN`, assinar o campo **messages**.
-4. Crie o modelo de mensagem **`lembrete_assistente`** (categoria Utilidade, Português (BR)), corpo: `🔔 Aviso do seu assistente: {{1}} — Responda aqui se precisar de algo.` Ele é usado quando a pessoa não falou com o bot nas últimas 24 h.
-5. Rode `supabase/migrations/20261209000100_agendador_whatsapp.sql` trocando `COLE_AQUI_O_CRON_SECRET` pelo valor do segredo `CRON_SECRET`.
-
-O número de teste da Meta envia de graça para até 5 números cadastrados; para trocar por um número próprio, só muda `WA_PHONE_NUMBER_ID` e `WA_TOKEN`.
+2. No Telegram, crie o bot com o **@BotFather** (`/newbot`) e guarde o token.
+3. Publique a função `supabase/functions/assistente` com **Verify JWT desligado** e cadastre os segredos: `TELEGRAM_BOT_TOKEN`, `GEMINI_API_KEY`, `GEMINI_MODEL` (ex.: `gemini-3.5-flash-lite`), `CRON_SECRET` (e opcionais `HIGH_VALUE_ALERT_THRESHOLD`, `MORNING_SUMMARY_TIME`, `WEEKLY_SUMMARY_TIME`, `MONTHLY_SUMMARY_TIME`).
+4. Abra uma vez no navegador `https://eugdnwdhhzcqmdlszwzj.supabase.co/functions/v1/assistente?setup=1` — liga o bot à função (o Telegram passa a mandar um segredo derivado do token em cada chamada; chamadas sem ele são recusadas).
+5. Rode `20261209000200_agendador_assistente.sql` trocando `COLE_AQUI_O_CRON_SECRET` pelo valor do segredo `CRON_SECRET`.
+6. Cada um abre o bot, manda `/start` e toca em **Compartilhar meu número**.
 
 ## 2. GitHub Pages
 
