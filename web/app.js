@@ -1,9 +1,10 @@
 (function(){
 'use strict';
-const VERSAO='3.5.2';
+const VERSAO='3.6.0';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const API_URL=CFG.supabaseUrl&&CFG.supabaseKey?CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/api':'';
+const VALOR_ALTO=1000; /* contas a partir deste valor ganham destaque */
 const $=s=>document.querySelector(s);
 /* com "ocultar valores" ligado, todo valor exibido vira R$ •••• (os campos de digitação não usam estas funções) */
 const brl=v=>S.oculto?'R$ ••••':v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -23,7 +24,7 @@ const LS={
   json(k){try{return JSON.parse(LS.get(k));}catch(_){return null;}}
 };
 
-let S={lanc:[],guia:[],cartoes:[],compras:[],temCartoes:false,cats:[],renda:0,metas:[.5,.3,.2],url:'',usuarios:[],mes:'',tab:'inicio',filtro:'',busca:'',pessoa:'',
+let S={contas:null,lanc:[],guia:[],cartoes:[],compras:[],temCartoes:false,cats:[],renda:0,metas:[.5,.3,.2],url:'',usuarios:[],mes:'',tab:'inicio',filtro:'',busca:'',pessoa:'',
   me:LS.json('me'),token:LS.get('token'),oculto:LS.get('oculto')==='1',tema:LS.get('tema')||'auto',api:LS.get('api')==='demo'?'demo':API_URL,offline:false,sync:0,pronto:false};
 const DEMO_MODE=()=>S.api==='demo';
 
@@ -173,6 +174,7 @@ function vInicio(){
      '<circle cx="42" cy="42" r="'+R+'" stroke="'+cor+'" stroke-dasharray="'+(C*pc/100).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 42 42)"/>'+
      '<text x="42" y="47" text-anchor="middle">'+Math.round(pct)+'%</text></svg></div>'+
      '<div class="row num"><div><small>Gasto no mês</small><b>'+brl(gasto)+'</b> <em>'+(S.renda?pct.toFixed(1).replace('.',','):'0')+'%</em></div><div style="text-align:right"><small>Renda</small><b>'+brl(S.renda)+'</b></div></div></div>';
+  h+=cardContas();
   h+=cardCartoes();
   // 50-30-20
   h+='<h2>Regra 50-30-20</h2><div class="card rule">';
@@ -380,6 +382,8 @@ function bind(){
   const on=(id,fn)=>{const e=$(id);if(e)e.onclick=fn;};
   on('#aj-salvar',salvarAjustes);on('#aj-atual',()=>carregar({aviso:true}));on('#aj-sair',sair);
   document.querySelectorAll('[data-cartao]').forEach(b=>b.onclick=()=>abrirCartao(cartao(+b.dataset.cartao)));
+  document.querySelectorAll('[data-conta]').forEach(b=>b.onclick=()=>abrirConta(S.contas.find(c=>c.grupo===b.dataset.conta)));
+  on('#ct-nova',()=>novaConta());
   on('#cc-novo',()=>abrirCartao(null));on('#cc-lancar',()=>abrirForm(null,{cartao:S.cartoes[0]&&S.cartoes[0].id}));
   on('#tema',()=>definirTema(escuroAgora()?'claro':'escuro'));
   document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>definirTema(b.dataset.tema));
@@ -557,6 +561,99 @@ function abrirCartao(c){
     catch(e){if(!F)return;$('#k-err').textContent=e.message;b.disabled=false;b.textContent='Tentar de novo';}
   };
 }
+/* ---------- contas a pagar (boletos do assistente do WhatsApp) ---------- */
+async function apiContas(acao,dados){
+  if(DEMO_MODE()){
+    if(!S.demoContas)S.demoContas=[{grupo:'d1',desc:'Energisa - luz',valor:289.9,vencimento:somaDia(isoHoje(),2),categoria:'Contas',quem:'Eu',status:'pending'},
+      {grupo:'d2',desc:'Mensalidade escola',valor:1350,vencimento:somaDia(isoHoje(),5),categoria:'Educação',quem:'Esposa',status:'pending'},
+      {grupo:'d3',desc:'Internet',valor:null,vencimento:somaDia(isoHoje(),-1),categoria:'Contas',quem:'Eu',status:'pending'}];
+    if(acao==='pagar'){const c=S.demoContas.find(c=>c.grupo===dados.grupo);if(c){c.status='done';c.pago_em=isoHoje();}}
+    if(acao==='excluir')S.demoContas=S.demoContas.filter(c=>c.grupo!==dados.grupo);
+    if(acao==='criar')S.demoContas.push(Object.assign({grupo:novoUid(),quem:S.me?S.me.id:'Eu',status:'pending'},dados));
+    return {contas:S.demoContas};
+  }
+  const r=await fetch(S.api.replace(/\/api$/,'/api_contas'),{method:'POST',cache:'no-store',
+    headers:{'Content-Type':'application/json',apikey:CFG.supabaseKey},body:JSON.stringify({acao,token:S.token||null,dados:dados||{}})});
+  if(r.status===404){const e=new Error('sem_contas');e.semContas=true;throw e;}
+  if(!r.ok)throw new Error('O servidor respondeu com erro '+r.status+'.');
+  const j=await r.json();
+  if(!j.ok)throw new Error(j.erro||'Erro desconhecido.');
+  return j.dados;
+}
+function somaDia(iso,n){const d=new Date(iso+'T12:00:00');d.setDate(d.getDate()+n);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+function diasAte(iso){return Math.round((new Date(iso+'T12:00:00')-new Date(isoHoje()+'T12:00:00'))/864e5);}
+function quando(iso){const n=diasAte(iso),[,m,d]=iso.split('-');
+  if(n<0)return{t:'venceu há '+(-n)+(n===-1?' dia':' dias'),c:'var(--neg)'};
+  if(n===0)return{t:'vence hoje',c:'var(--neg)'};if(n===1)return{t:'vence amanhã',c:'var(--save)'};
+  return{t:'vence '+d+'/'+m+(n<=7?' · em '+n+' dias':''),c:n<=3?'var(--save)':'var(--muted)'};}
+async function carregarContas(){
+  try{const d=await apiContas('listar');S.contas=d.contas||[];if(!F&&S.tab==='inicio')render();}
+  catch(e){if(e.semContas){S.contas=null;}}
+}
+function cardContas(){
+  if(!S.contas)return '';
+  const abertas=S.contas.filter(c=>c.status==='pending').sort((a,b)=>a.vencimento.localeCompare(b.vencimento));
+  const pagasMes=S.contas.filter(c=>c.status==='done'&&c.pago_em&&mesDe(c.pago_em)===mesDe(isoHoje()));
+  const total=abertas.reduce((a,c)=>a+(c.valor||0),0);
+  let h='<div class="h2row"><h2>Contas a pagar</h2><button class="link" id="ct-nova">+ Conta</button></div><div class="card">';
+  if(!abertas.length)h+='<div class="empty" style="padding:16px 10px"><b>Nenhuma conta em aberto</b>Mande a foto do boleto no WhatsApp do assistente ou toque em “+ Conta”.</div>';
+  else{
+    h+='<div class="kv" style="padding-top:0"><span>'+abertas.length+(abertas.length>1?' contas em aberto':' conta em aberto')+'</span><b class="num">'+brl(total)+'</b></div><div class="list">';
+    abertas.forEach(c=>{const q=quando(c.vencimento),alto=c.valor>=VALOR_ALTO;
+      h+='<button class="item" data-conta="'+esc(c.grupo)+'">'+icone(c.categoria||'Contas')+
+        '<div style="min-width:0"><div class="d">'+esc(c.desc)+(alto?' <span class="who" style="--c:var(--neg)">⚠️ valor alto</span>':'')+'</div>'+
+        '<div class="small sm"><span style="color:'+q.c+';font-weight:600">'+q.t+'</span> · '+tag(c.quem)+'</div></div>'+
+        '<div class="val num">'+(c.valor!=null?brl(c.valor):'<span class="muted small">sem valor</span>')+'</div></button>';});
+    h+='</div>';
+  }
+  if(pagasMes.length)h+='<div class="small muted" style="margin-top:8px">✅ Pagas neste mês: '+pagasMes.length+' · '+brl(pagasMes.reduce((a,c)=>a+(c.valor||0),0))+'</div>';
+  return h+'</div>';
+}
+function abrirConta(c){
+  if(!c)return;
+  if(S.offline&&!DEMO_MODE()){toast('Sem conexão. Tente de novo quando a internet voltar.');return;}
+  F={modo:'conta'};const q=quando(c.vencimento),[y,m,d]=c.vencimento.split('-');
+  abrirSheet('<div class="grab"></div><h3 id="sheetTitle">'+esc(c.desc)+'</h3>'+
+    '<div class="card" style="background:var(--bg)">'+
+    '<div class="kv" style="padding-top:0"><span>Valor</span><b class="num">'+(c.valor!=null?brl(c.valor):'não informado')+'</b></div>'+
+    '<div class="kv"><span>Vencimento</span><b style="color:'+q.c+'">'+d+'/'+m+'/'+y+' · '+(function(n){return n<0?'venceu há '+(-n)+(n===-1?' dia':' dias'):n===0?'hoje':n===1?'amanhã':'em '+n+' dias';})(diasAte(c.vencimento))+'</b></div>'+
+    '<div class="kv"><span>Categoria</span><b>'+esc(c.categoria||'—')+'</b></div>'+
+    '<div class="kv" style="border:0"><span>Cadastrada por</span>'+tag(c.quem)+'</div></div>'+
+    (c.notas?'<div class="small muted" style="margin-top:10px;word-break:break-all">'+esc(c.notas)+'</div>':'')+
+    (c.valor!=null?'<div class="small muted" style="margin-top:10px">Ao marcar como paga, o valor entra como gasto de hoje.</div>':'<div class="small muted" style="margin-top:10px">Sem valor: marcar como paga não lança gasto.</div>')+
+    '<div class="err" id="ct-err"></div><div class="actions"><button class="btn danger" id="ct-del">Excluir</button><button class="btn" id="ct-pagar">Marcar como paga</button></div>');
+  $('#ct-pagar').onclick=async()=>{const b=$('#ct-pagar');b.disabled=true;b.textContent='Salvando…';
+    try{S.contas=(await apiContas('pagar',{grupo:c.grupo})).contas;fecharForm();toast('Conta paga'+(c.valor!=null?' e lançada nos gastos':''));carregar();render();}
+    catch(e){if(!F)return;$('#ct-err').textContent=e.message;b.disabled=false;b.textContent='Tentar de novo';}};
+  $('#ct-del').onclick=async()=>{const b=$('#ct-del');
+    if(b.dataset.conf!=='1'){b.dataset.conf='1';b.textContent='Apagar os avisos?';return;}
+    b.disabled=true;
+    try{S.contas=(await apiContas('excluir',{grupo:c.grupo})).contas;fecharForm();render();toast('Conta excluída');}
+    catch(e){if(!F)return;$('#ct-err').textContent=e.message;b.disabled=false;}};
+}
+function novaConta(){
+  if(S.offline&&!DEMO_MODE()){toast('Sem conexão. Tente de novo quando a internet voltar.');return;}
+  F={modo:'conta'};
+  abrirSheet('<div class="grab"></div><h3 id="sheetTitle">Nova conta a pagar</h3>'+
+    '<label class="lab" for="ct-desc">Descrição</label><input class="inp" id="ct-desc" maxlength="120" placeholder="Ex.: Energisa - luz">'+
+    '<label class="lab" for="ct-valor">Valor (R$)</label><input class="inp num" id="ct-valor" inputmode="decimal" placeholder="0,00">'+
+    '<label class="lab" for="ct-venc">Vencimento</label><input class="inp" id="ct-venc" type="date" value="'+somaDia(isoHoje(),7)+'">'+
+    '<label class="lab" for="ct-cat">Categoria</label><select class="inp" id="ct-cat">'+S.cats.map(c=>'<option'+(c==='Contas'?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select>'+
+    '<label class="lab" for="ct-dias">Avisar quantos dias antes</label><input class="inp num" id="ct-dias" inputmode="numeric" value="2">'+
+    '<div class="small muted" style="margin-top:8px">O aviso prévio e o lembrete do dia chegam no WhatsApp de quem cadastrou.</div>'+
+    '<div class="err" id="ct-err"></div><div class="actions"><button class="btn ghost" id="ct-cancel">Cancelar</button><button class="btn" id="ct-ok">Salvar conta</button></div>');
+  $('#ct-cancel').onclick=fecharForm;
+  $('#ct-ok').onclick=async()=>{
+    const desc=$('#ct-desc').value.trim(),vt=$('#ct-valor').value.trim(),valor=vt===''?null:parseValor(vt),venc=$('#ct-venc').value,dias=parseInt($('#ct-dias').value,10);
+    if(!desc){$('#ct-err').textContent='Informe a descrição.';return;}
+    if(valor!==null&&!(valor>0)){$('#ct-err').textContent='Confira o valor.';return;}
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(venc)){$('#ct-err').textContent='Escolha a data de vencimento.';return;}
+    const b=$('#ct-ok');b.disabled=true;b.textContent='Salvando…';
+    try{S.contas=(await apiContas('criar',{desc,valor:valor===null?'':String(Math.round(valor*100)/100),vencimento:venc,categoria:$('#ct-cat').value,aviso_dias:dias>=1&&dias<=30?String(dias):'2'})).contas;
+      fecharForm();render();toast('Conta salva');}
+    catch(e){if(!F)return;$('#ct-err').textContent=e.message;b.disabled=false;b.textContent='Tentar de novo';}
+  };
+}
 function abrirCompra(x,cartaoId){abrirForm(null,{compra:x,cartao:cartaoId||(S.cartoes[0]&&S.cartoes[0].id),voltar:cartaoId});}
 let tt;function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2800);}
 
@@ -571,6 +668,7 @@ async function carregar(o){
   const antes=new Set(S.lanc.map(chave)),tinha=S.pronto;
   try{
     receber(await api('carregar'));
+    carregarContas();
     if(o.silencioso&&tinha&&S.me){
       const novos=S.lanc.filter(l=>!antes.has(chave(l))&&l.quem&&l.quem!==S.me.id);
       if(novos.length===1)toast(pessoa(novos[0].quem).nome+' lançou '+brl(novos[0].valor)+' em '+novos[0].cat);
