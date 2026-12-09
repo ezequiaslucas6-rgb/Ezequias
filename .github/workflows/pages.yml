@@ -25,8 +25,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      # O app abre tanto em /ezequias/ quanto em /ezequias/web/ (endereço antigo,
+      # que é o que fica salvo no atalho do celular). Sem a cópia em web/, quem
+      # abria pelo atalho via "404 File not found".
+      - name: Montar o site
+        run: |
+          mkdir -p _site/web
+          cp -r web/. _site/
+          cp -r web/. _site/web/
+          touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
