@@ -1,9 +1,26 @@
 (function(){
 'use strict';
-const VERSAO='3.6.0';
+const VERSAO='3.7.0';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
-const API_URL=CFG.supabaseUrl&&CFG.supabaseKey?CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/api':'';
+const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
+const API_URL=NEON_API_URL||(CFG.supabaseUrl&&CFG.supabaseKey?CFG.supabaseUrl.replace(/\/+$/,'')+'/rest/v1/rpc/api':'');
+let neonToken='',neonTokenExp=0;
+async function cabecalhosApi(){
+  const h={'Content-Type':'application/json'};
+  if(!NEON_API_URL){h.apikey=CFG.supabaseKey;return h;}
+  if(!neonToken||Date.now()>neonTokenExp-30000){
+    if(!CFG.neonAuthUrl)throw new Error('URL de autenticação do Neon não configurada.');
+    const r=await fetch(CFG.neonAuthUrl.replace(/\/+$/,'')+'/token/anonymous',{cache:'no-store'});
+    if(!r.ok)throw new Error('Não consegui autenticar no Neon (erro '+r.status+').');
+    const j=await r.json();
+    neonToken=j.token||j.access_token||(j.data&&(j.data.token||j.data.access_token))||'';
+    if(!neonToken)throw new Error('Resposta de autenticação inesperada do Neon.');
+    try{neonTokenExp=JSON.parse(atob(neonToken.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp*1000;}catch(_){neonTokenExp=Date.now()+10*60*1000;}
+  }
+  h.Authorization='Bearer '+neonToken;
+  return h;
+}
 const VALOR_ALTO=1000; /* contas a partir deste valor ganham destaque */
 const $=s=>document.querySelector(s);
 /* com "ocultar valores" ligado, todo valor exibido vira R$ •••• (os campos de digitação não usam estas funções) */
@@ -46,12 +63,12 @@ async function api(acao,dados){
   let r;
   try{
     r=await fetch(S.api,{method:'POST',cache:'no-store',
-      headers:{'Content-Type':'application/json',apikey:CFG.supabaseKey},
+      headers:await cabecalhosApi(),
       body:JSON.stringify({acao,token:S.token||null,dados:dados||{}})});
   }catch(_){
     throw new Error(navigator.onLine===false?'Sem internet no momento.':'Não consegui falar com o banco de dados. Confira a internet.');
   }
-  if(!r.ok)throw new Error(r.status===401||r.status===403?'Chave do Supabase inválida (confira o config.js).':'O servidor respondeu com erro '+r.status+'.');
+  if(!r.ok)throw new Error(r.status===401||r.status===403?'Acesso ao banco recusado (confira o config.js).':'O servidor respondeu com erro '+r.status+'.');
   let j;try{j=await r.json();}catch(_){throw new Error('Resposta inesperada do servidor.');}
   if(!j.ok){
     if(j.auth&&acao!=='login'){sair();throw new Error(j.erro);}
@@ -225,7 +242,7 @@ function banco(c,i){const b=BANCOS.find(b=>b[0].test(c.nome));if(b)return{fundo:
 
 function cardCartoes(){
   let h='<div class="h2row"><h2>Cartões de crédito</h2>'+(S.temCartoes?'<button class="link" id="cc-novo">+ Cartão</button>':'')+'</div>';
-  if(!S.temCartoes)return h+'<div class="card small muted">Para usar os cartões, rode no SQL Editor do Supabase o arquivo <b>supabase/migrations/20261019000000_cartoes_credito.sql</b> (veja o README).</div>';
+  if(!S.temCartoes)return h+'<div class="card small muted">Para usar os cartões, rode no SQL Editor do banco o arquivo <b>supabase/migrations/20261019000000_cartoes_credito.sql</b> (veja o README).</div>';
   if(!S.cartoes.length)return h+'<div class="card"><div class="empty"><b>Nenhum cartão cadastrado</b>Toque em “+ Cartão” para adicionar.</div></div>';
   const fat=S.cartoes.map(c=>fatura(c.id,S.mes)),tf=fat.reduce((a,b)=>a+b,0);
   const lim=S.cartoes.reduce((a,c)=>a+c.limite,0),us=S.cartoes.reduce((a,c)=>a+usado(c.id,S.mes),0);
@@ -328,7 +345,7 @@ function vAjustes(){
 function gate(h){document.body.classList.add('gate');fecharForm();$('#app').innerHTML='<div class="gatebox">'+h+'</div>';}
 
 function telaServidor(){
-  gate('<div class="logo">💰</div><h1>Minhas Finanças</h1><p class="muted">O app ainda não está ligado ao banco de dados. Preencha <b>supabaseUrl</b> e <b>supabaseKey</b> no arquivo <b>web/config.js</b> (veja o README).</p>'+
+  gate('<div class="logo">💰</div><h1>Minhas Finanças</h1><p class="muted">O app ainda não está ligado ao banco de dados. Preencha <b>neonDataApiUrl</b> e <b>neonAuthUrl</b> no arquivo <b>web/config.js</b> (veja o README).</p>'+
     '<button class="link" id="g-demo">Só quero ver uma demonstração</button>');
   $('#g-demo').onclick=()=>{S.api='demo';LS.set('api','demo');S.me={id:'Eu',nome:'Eu'};S.token='demo';LS.set('me',JSON.stringify(S.me));LS.set('token','demo');iniciar();};
 }
@@ -573,7 +590,7 @@ async function apiContas(acao,dados){
     return {contas:S.demoContas};
   }
   const r=await fetch(S.api.replace(/\/api$/,'/api_contas'),{method:'POST',cache:'no-store',
-    headers:{'Content-Type':'application/json',apikey:CFG.supabaseKey},body:JSON.stringify({acao,token:S.token||null,dados:dados||{}})});
+    headers:await cabecalhosApi(),body:JSON.stringify({acao,token:S.token||null,dados:dados||{}})});
   if(r.status===404){const e=new Error('sem_contas');e.semContas=true;throw e;}
   if(!r.ok)throw new Error('O servidor respondeu com erro '+r.status+'.');
   const j=await r.json();

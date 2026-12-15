@@ -4,3 +4,8 @@ android/
 *.keystore
 *.jks
 .DS_Store
+.neon
+dist/
+.env
+.env.*
+!.env.example
