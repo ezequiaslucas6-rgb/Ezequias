@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.10.0';
+const VERSAO='3.10.1';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -132,7 +132,11 @@ function parcelaNoMes(c,m){const k=mesNum(m)-mesNum(c.mes);return k>=0&&k<c.parc
 const comprasDe=id=>S.compras.filter(c=>c.cartao===id);
 function fatura(id,m){return comprasDe(id).reduce((a,c)=>{const k=parcelaNoMes(c,m);return a+(k<0?0:parcela(c,k));},0);}
 /** limite ocupado: parcelas do mês m em diante */
-function usado(id,m){return comprasDe(id).reduce((a,c)=>{let k=Math.max(0,mesNum(m)-mesNum(c.mes)),v=0;for(;k<c.parcelas;k++)v+=parcela(c,k);return a+v;},0);}
+function usado(id,m){const c0=cartao(id),hoje=isoHoje(),fecha=c0&&c0.dia_fechamento?+c0.dia_fechamento:31;
+  const faturaAtual=+hoje.slice(8,10)>fecha?somaMes(mesDe(hoje),1):mesDe(hoje);
+  const inicio=mesNum(m)>mesNum(faturaAtual)?m:faturaAtual;
+  return comprasDe(id).reduce((a,c)=>{if(c.uid&&c.uid.startsWith('fixo:')&&mesNum(c.mes)>mesNum(inicio))return a;
+    let k=Math.max(0,mesNum(inicio)-mesNum(c.mes)),v=0;for(;k<c.parcelas;k++)v+=parcela(c,k);return a+v;},0);}
 const cartao=id=>S.cartoes.find(c=>c.id===id);
 
 /* ---------- render ---------- */
