@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.11.8';
+const VERSAO='3.11.9';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
