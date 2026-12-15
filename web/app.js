@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.9.0';
+const VERSAO='3.9.1';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -144,10 +144,16 @@ function render(){
   $('#app').innerHTML=v;bind();
   if(id&&$('#'+id)){const n=$('#'+id);n.focus();if(pos!=null&&n.setSelectionRange)try{n.setSelectionRange(pos,pos);}catch(_){}}
 }
-function topo(titulo){
-  return '<div class="top"><div class="hello">'+titulo+'</div>'+
-  '<button class="tema" id="tema" aria-label="Trocar paleta de cores">'+(escuroAgora()?SOL:LUA)+'</button>'+
-  '<div class="month"><button data-m="-1" aria-label="Mês anterior">‹</button><b>'+mesNome(S.mes)+'</b><button data-m="1" aria-label="Próximo mês">›</button></div></div>'+
+function topo(titulo,sub){
+  const pend=(S.contas||[]).filter(c=>!c.pago).length;
+  const pal='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c-1 0-1.6-.8-1.6-1.7 0-1.1 1-1.8 2.1-1.8H15a6 6 0 0 0 6-6"/></svg>';
+  const sino='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>';
+  return '<div class="brandrow"><div class="brandlogo">R$</div><div><div class="brandname">Finanças <span class="pro">PRO</span></div>'+
+  '<div class="brandsub">Muse AI sincronizado</div></div>'+
+  '<div class="topicons"><button class="iconbtn" id="tema" aria-label="Trocar paleta de cores">'+pal+'</button>'+
+  '<button class="iconbtn" id="sino" aria-label="Contas a pagar">'+sino+(pend?'<span class="dot"></span>':'')+'</button></div></div>'+
+  '<div class="saudacao"><div style="min-width:0"><small>'+(sub||'Bem-vindo de volta,')+'</small><div class="hello">'+titulo+'</div></div>'+
+  '<div class="mespill"><button data-m="-1" aria-label="Mês anterior">‹</button><b>'+mesNome(S.mes)+'</b><button data-m="1" aria-label="Próximo mês">›</button></div></div>'+
   (DEMO_MODE()?'<div class="banner">Modo demonstração com dados de exemplo. Nada é salvo de verdade.</div>':'')+
   (S.offline?'<div class="banner off">Sem conexão com o banco de dados. Mostrando os últimos dados salvos no aparelho.</div>':'');
 }
@@ -188,7 +194,7 @@ function vInicio(){
   const L=doMes(S.mes),gasto=soma(L),rendaTotal=rendaMes(S.mes),extra=soma(receitasMes(S.mes)),sobra=rendaTotal-gasto;
   const pct=rendaTotal?gasto/rendaTotal*100:0,pc=Math.min(100,pct);
   const R=34,C=2*Math.PI*R,cor=pct>90?'#FF7A6B':pct>70?'#FFB547':'#7BE0B5';
-  let h=topo('Olá, '+esc(S.me?S.me.nome:'')+'!');
+  let h=topo('Olá, '+esc(S.me?S.me.nome:''));
   h+='<div class="hero"><div class="hero-top"><div class="lbl">'+(sobra>=0?'Saldo da casa':'Faltando no mês')+'</div>'+
      '<button class="eye" id="olho" aria-label="'+(S.oculto?'Mostrar valores':'Ocultar valores')+'" aria-pressed="'+!!S.oculto+'">'+(S.oculto?OLHO_OFF:OLHO)+'</button></div>'+
      '<div class="hero-mid"><div style="min-width:0;flex:1"><div class="big num">'+(sobra<0&&!S.oculto?'−':'')+brl(Math.abs(sobra))+'</div>'+
@@ -283,7 +289,7 @@ function vExtrato(){
   if(S.busca){const q=S.busca.toLowerCase();L=L.filter(l=>(l.desc+' '+l.sub+' '+l.cat).toLowerCase().includes(q));}
   L=[...L].sort((a,b)=>b.data.localeCompare(a.data)||(+b.linha||0)-(+a.linha||0));
   const catsMes=[...new Set(M.map(l=>l.cat))];
-  let h=topo('Extrato');
+  let h=topo('Extrato','Histórico do mês');
   h+='<input class="search" id="busca" type="search" placeholder="Buscar lançamento" value="'+esc(S.busca)+'" style="margin-top:8px">';
   const pp=pessoas();if(M.some(l=>!pp.some(p=>p.id===l.quem)))pp.push({id:'-',nome:'Sem autor'});
   h+='<div class="chips" aria-label="Filtrar por pessoa"><button class="chip" data-p="" aria-pressed="'+(!S.pessoa)+'">Todos</button>'+pp.map(p=>'<button class="chip" data-p="'+esc(p.id)+'" aria-pressed="'+(S.pessoa===p.id)+'">'+esc(p.nome)+'</button>').join('')+'</div>';
@@ -298,7 +304,7 @@ function vExtrato(){
 }
 
 function vRel(){
-  let h=topo('Relatórios');
+  let h=topo('Relatórios','Análise do mês');
   const L=doMes(S.mes),rec=soma(receitasMes(S.mes)),gastoMes=soma(L),rendaTotal=rendaMes(S.mes);
   h+='<h2>Resumo do mês</h2><div class="card"><div class="kv" style="padding-top:0"><span>Renda base</span><b class="num">'+brl(S.renda)+'</b></div><div class="kv"><span>Receitas extras</span><b class="num" style="color:var(--pos)">+'+brl(rec)+'</b></div><div class="kv"><span>Gastos</span><b class="num">−'+brl(gastoMes)+'</b></div><div class="kv"><span>Saldo do mês</span><b class="num" style="color:'+(rendaTotal-gastoMes<0?'var(--neg)':'var(--pos)')+'">'+brl(rendaTotal-gastoMes)+'</b></div><button class="btn ghost" id="rel-csv" style="width:100%;margin-top:8px">Exportar planilha (CSV)</button></div>';
   const sem=[0,0,0,0,0];
@@ -413,7 +419,7 @@ function bind(){
   document.querySelectorAll('[data-conta]').forEach(b=>b.onclick=()=>abrirConta(S.contas.find(c=>c.grupo===b.dataset.conta)));
   on('#ct-nova',()=>novaConta());
   on('#cc-novo',()=>abrirCartao(null));on('#cc-lancar',()=>abrirForm(null,{cartao:S.cartoes[0]&&S.cartoes[0].id}));
-  on('#tema',alternarPaleta);
+  on('#tema',alternarPaleta);on('#sino',()=>{S.tab='inicio';render();const p=(S.contas||[]).filter(c=>!c.pago).length;toast(p?p+' conta(s) a pagar em aberto':'Nenhuma conta a pagar em aberto');});
   document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>definirTema(b.dataset.tema));
   on('#olho',()=>{S.oculto=!S.oculto;LS.set('oculto',S.oculto?'1':null);render();});
 }
