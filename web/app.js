@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.9.2';
+const VERSAO='3.10.0';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -442,29 +442,31 @@ function abrirForm(l,o){
   o=o||{};
   if(S.offline&&!DEMO_MODE()){toast('Sem conexão. Tente de novo quando a internet voltar.');return;}
   const x=o.compra||null,temCC=S.temCartoes&&S.cartoes.length>0;
-  F={orig:l||null,compra:x,natureza:l&&l.natureza==='receita'?'receita':'gasto',repetir:false,pag:x||o.cartao?'cartao':'avista',cat:l?l.cat:x?x.cat||'':'',tipo:l?tipoReal(l):x?x.tipo||tipoDe(x.cat)||'':'',uid:novoUid(),
-    cartao:x?x.cartao:(o.cartao||(temCC?S.cartoes[0].id:null)),porParcela:false,voltar:o.voltar||null};
-  const hoje=isoHoje(),dataPadrao=l?l.data:x?dataCompra(x):(mesDe(hoje)===S.mes?hoje:S.mes+'-01');
+  const pf=o.prefill||{};
+  F={orig:l||null,compra:x,natureza:l&&l.natureza==='receita'?'receita':'gasto',repetir:false,pag:x||o.cartao||pf.cartao?'cartao':'avista',cat:l?l.cat:x?x.cat||'':pf.cat||'',tipo:l?tipoReal(l):x?x.tipo||tipoDe(x.cat)||'':pf.tipo||tipoDe(pf.cat)||'',uid:novoUid(),
+    cartao:x?x.cartao:(pf.cartao||o.cartao||(temCC?S.cartoes[0].id:null)),porParcela:false,voltar:o.voltar||null};
+  const hoje=isoHoje(),dataPadrao=l?l.data:x?dataCompra(x):pf.data||(mesDe(hoje)===S.mes?hoje:S.mes+'-01');
   const editando=!!(l||x),quem=l?l.quem:x?x.quem:S.me&&S.me.id;
   let h='<div class="grab"></div><h3 id="sheetTitle">'+(l?'Editar lançamento':x?'Editar compra no cartão':'Novo lançamento')+'</h3>'+
     '<div class="small muted">'+(editando?'Lançado por ':'Lançando como ')+tag(quem)+'</div>'+
+    (!editando?'<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px"><button type="button" class="btn ghost" id="f-falar">🎙️ Falar gasto</button><button type="button" class="btn ghost" id="f-cupom">📷 Escanear cupom</button></div><input type="file" id="f-foto" accept="image/*" capture="environment" hidden><div class="small muted" id="f-rapido-status" style="margin-top:6px"></div>':'')+
     (!x?'<div class="seg" id="f-nat" style="grid-template-columns:1fr 1fr;margin-top:12px"><button type="button" data-n="gasto">− Gasto</button><button type="button" data-n="receita">+ Receita</button></div>':'')+
     (temCC&&!editando?'<div class="seg" id="f-pag" style="grid-template-columns:1fr 1fr;margin-top:12px"><button type="button" data-g="avista">💵 À vista / Pix</button><button type="button" data-g="cartao">💳 Cartão de crédito</button></div>':'')+
     '<div id="f-ccmodo" class="seg" style="grid-template-columns:1fr 1fr;margin-top:12px"><button type="button" data-v="0">Valor total</button><button type="button" data-v="1">Valor da parcela</button></div>'+
-    '<div class="amount"><span>R$</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" value="'+(l?l.valor.toFixed(2).replace('.',','):x?x.valor.toFixed(2).replace('.',','):'')+'" aria-label="Valor a lançar"></div>'+
+    '<div class="amount"><span>R$</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off" value="'+(l?l.valor.toFixed(2).replace('.',','):x?x.valor.toFixed(2).replace('.',','):pf.valor?pf.valor.toFixed(2).replace('.',','):'')+'" aria-label="Valor a lançar"></div>'+
     '<div id="f-cc">'+
       '<span class="lab">Cartão</span><div class="chips" id="f-cartao" style="flex-wrap:wrap;padding-top:0">'+S.cartoes.map(c=>'<button type="button" class="chip" data-k="'+c.id+'">💳 '+esc(c.nome)+'</button>').join('')+'</div>'+
       '<label class="lab" for="f-parc" style="margin-top:4px">Em quantas vezes</label><div style="display:grid;grid-template-columns:48px 1fr 48px;gap:8px">'+
-      '<button type="button" class="btn ghost" id="f-menos" style="padding:10px" aria-label="Menos parcelas">−</button><input class="inp num" id="f-parc" inputmode="numeric" style="text-align:center;font-weight:700" value="'+(x?x.parcelas:1)+'"><button type="button" class="btn ghost" id="f-mais" style="padding:10px" aria-label="Mais parcelas">+</button></div>'+
+      '<button type="button" class="btn ghost" id="f-menos" style="padding:10px" aria-label="Menos parcelas">−</button><input class="inp num" id="f-parc" inputmode="numeric" style="text-align:center;font-weight:700" value="'+(x?x.parcelas:pf.parcelas||1)+'"><button type="button" class="btn ghost" id="f-mais" style="padding:10px" aria-label="Mais parcelas">+</button></div>'+
       '<div class="small muted num" id="f-prev" style="margin-top:6px"></div>'+
     '</div>'+
-    '<label class="lab" for="f-desc">Descrição</label><input class="inp" id="f-desc" maxlength="200" placeholder="Ex.: compras do mês" value="'+esc(l?l.desc:x?x.desc:'')+'">'+
+    '<label class="lab" for="f-desc">Descrição</label><input class="inp" id="f-desc" maxlength="200" placeholder="Ex.: compras do mês" value="'+esc(l?l.desc:x?x.desc:pf.desc||'')+'">'+
     '<span class="lab">Categoria</span><div class="catgrid" id="f-cats"></div>'+
     '<label class="lab" for="f-sub">Subcategoria</label><input class="inp" id="f-sub" list="f-subs" maxlength="100" placeholder="Opcional" value="'+esc(l?l.sub:x?x.sub||'':'')+'"><datalist id="f-subs"></datalist>'+
     '<div id="f-tipobox"><span class="lab">Tipo</span><div class="seg" id="f-tipo">'+TIPOS.map(t=>'<button type="button" data-t="'+t+'">'+t+'</button>').join('')+'</div></div>'+
     (!editando?'<label class="lab" id="f-fixobox" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f-fixo"> Repetir todo mês (gasto fixo)</label>':'')+
     '<label class="lab" for="f-data" id="f-datalab">Data</label><input class="inp" id="f-data" type="date" value="'+dataPadrao+'">'+
-    '<div id="f-mesbox"><label class="lab" for="f-mes">Mês da 1ª parcela (fatura)</label><input class="inp" id="f-mes" type="month" value="'+(x?x.mes:S.mes)+'"></div>'+
+    '<div id="f-mesbox"><label class="lab" for="f-mes">Mês da 1ª parcela (fatura)</label><input class="inp" id="f-mes" type="month" value="'+(x?x.mes:pf.mes||mesDe(dataPadrao))+'"></div>'+
     '<div class="err" id="f-err"></div>'+
     '<div class="actions">'+(editando?'<button class="btn danger" id="f-del">Excluir</button>':'<button class="btn ghost" id="f-cancel">Cancelar</button>')+'<button class="btn" id="f-ok"></button></div>';
   abrirSheet(h);
@@ -485,6 +487,9 @@ function abrirForm(l,o){
   $('#f-mes').oninput=()=>{F.mesMexido=true;};
   $('#f-cats').onclick=e=>{const b=e.target.closest('[data-c]');if(!b)return;F.cat=b.dataset.c;const t=tipoDe(F.cat);if(t)F.tipo=t;document.querySelectorAll('.cg').forEach(x=>x.setAttribute('aria-pressed',x===b));syncTipo();syncSubs();};
   $('#f-tipo').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;F.tipo=b.dataset.t;syncTipo();};
+  if($('#f-falar'))$('#f-falar').onclick=ouvirGasto;
+  if($('#f-cupom'))$('#f-cupom').onclick=()=>$('#f-foto').click();
+  if($('#f-foto'))$('#f-foto').onchange=e=>{if(e.target.files[0])lerCupom(e.target.files[0]);};
   $('#f-ok').onclick=salvarForm;
   if($('#f-cancel'))$('#f-cancel').onclick=voltarForm;
   if($('#f-del'))$('#f-del').onclick=excluir;
@@ -546,6 +551,55 @@ async function salvarForm(){
     render();toast(editando?'Alterações salvas':F.repetir?'Gasto fixo salvo':r.cartao?'Compra lançada no cartão':r.natureza==='receita'?'Receita salva':'Gasto salvo');
   }catch(e){if(!F)return;$('#f-err').textContent=e.message;b.disabled=false;b.textContent='Tentar de novo';}
 }
+
+/* ---------- lançamento rápido: voz e cupom (para Ezequias e Jaine) ---------- */
+function semAcento(t){return String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');}
+function interpretarGasto(texto){
+  const t=' '+semAcento(texto)+' ';
+  let valor=0;const mv=t.match(/(\d{1,3}(?:\.\d{3})*(?:,\d{2})|\d+(?:[.,]\d{2})?)\s*(?:reais|real)?/g);
+  if(mv){const nums=mv.map(x=>parseValor(x.replace(/reais|real/g,''))).filter(v=>v>0&&v<1e6);if(nums.length)valor=nums[nums.length-1];}
+  let parcelas=1;const mp=t.match(/(\d{1,2})\s*(?:x|vezes|parcelas)/);if(mp)parcelas=Math.min(99,Math.max(1,+mp[1]));
+  let cartao=null;
+  for(const c of S.cartoes){const n=semAcento(c.nome);if(t.includes(n)||(n.includes('infinite')&&/infinite|infinity/.test(t))||(n.startsWith('va')&&/\bva\b|vale alimentacao|cartao alimentacao/.test(t))){cartao=c.id;break;}}
+  if(!cartao&&/cartao|credito/.test(t)){const meu=S.cartoes.find(c=>c.dono===(S.me&&S.me.id));cartao=meu?meu.id:(S.cartoes[0]&&S.cartoes[0].id);}
+  const regras=[['Mercado',/mercado|supermercado|atacado|feira|acougue|goncalves/],['Saúde',/farmacia|remedio|medico|dentista|exame/],['Transporte',/posto|gasolina|combustivel|uber|onibus|transporte/],['Restaurante',/restaurante|lanche|pizza|delivery|ifood|padaria/],['Contas',/internet|luz|agua|energia|celular|telefone/],['Assinaturas',/barbearia|assinatura|netflix|spotify/],['Compras',/americanas|loja|roupa|calcado|presente/],['Educação',/escola|curso|livro|mensalidade/],['Lazer',/cinema|show|passeio|jogo/]];
+  let cat='Outros';for(const [c,r] of regras)if(r.test(t)){cat=c;break;}
+  let desc=String(texto||'').replace(/\s+/g,' ').trim().slice(0,80);
+  desc=desc.replace(/^(gastei|comprei|paguei|foi|lança|lanca)\s+/i,'');
+  return {desc:desc||cat,valor,cat,tipo:tipoDe(cat)||'Necessidade',data:isoHoje(),cartao,parcelas};
+}
+function aplicarInterpretado(pf,origem){
+  if(!pf.valor){const e=$('#f-rapido-status');if(e)e.textContent='Não achei o valor. Tenta de novo falando o valor, ex.: “mercado, 85 reais no VA”.';return;}
+  abrirForm(null,{prefill:pf});toast(origem+' — confere e salva');
+}
+function ouvirGasto(){
+  const st=$('#f-rapido-status'),SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){if(st)st.textContent='Este navegador não ouve voz. Usa o botão de cupom ou digita o gasto.';return;}
+  const r=new SR();r.lang='pt-BR';r.interimResults=false;
+  if(st)st.textContent='🎙️ Ouvindo… fala o gasto com valor e forma de pagamento.';
+  r.onresult=e=>{const txt=e.results[0][0].transcript;aplicarInterpretado(interpretarGasto(txt),'Ouvi: “'+txt+'”');};
+  r.onerror=()=>{if(st)st.textContent='Não consegui ouvir. Confere a permissão do microfone e tenta de novo.';};
+  r.start();
+}
+async function lerCupom(file){
+  const st=$('#f-rapido-status');if(st)st.textContent='📷 Lendo o cupom… pode levar alguns segundos.';
+  try{
+    if(!window.Tesseract)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc);});
+    const {data}=await Tesseract.recognize(file,'por');
+    const txt=data.text||'';
+    const linhas=txt.split(/\n/).map(x=>x.trim()).filter(x=>x.length>2);
+    let valor=0;
+    const tot=txt.match(/(?:valor total|total a pagar|total)\D{0,20}(\d{1,3}(?:\.\d{3})*,\d{2})/i);
+    if(tot)valor=parseValor(tot[1]);
+    if(!valor){const nums=[...txt.matchAll(/\d{1,3}(?:\.\d{3})*,\d{2}/g)].map(m=>parseValor(m[0])).filter(v=>v>0&&v<1e5);if(nums.length)valor=Math.max(...nums);}
+    let dataCupom=isoHoje();const md=txt.match(/(\d{2})\/(\d{2})\/(\d{4})/);if(md)dataCupom=md[3]+'-'+md[2]+'-'+md[1];
+    const loja=(linhas.find(l=>/[a-zA-Z]{3}/.test(l)&&!/(cnpj|cpf|extrato|cupom|nota|consumidor)/i.test(l))||'Compra').slice(0,60);
+    const pf=interpretarGasto(loja+' '+valor.toFixed(2).replace('.',','));
+    pf.desc=loja;pf.valor=valor;pf.data=dataCupom;pf.cartao=null;pf.parcelas=1;
+    aplicarInterpretado(pf,'Cupom lido');
+  }catch(_){if(st)st.textContent='Não consegui ler o cupom. Tira a foto mais de perto, com boa luz, ou digita o gasto.';}
+}
+
 async function excluir(){
   const b=$('#f-del');
   if(b.dataset.conf!=='1'){b.dataset.conf='1';b.textContent='Confirmar';return;}
