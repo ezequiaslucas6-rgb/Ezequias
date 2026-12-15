@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.9.1';
+const VERSAO='3.9.2';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -818,7 +818,7 @@ else if(window.visualViewport){const vv=window.visualViewport;
 document.addEventListener('focusin',e=>{if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))setTimeout(mostrarFoco,350);});
 
 if('serviceWorker' in navigator&&!(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform())&&location.protocol==='https:'){
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});let recarregou=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(recarregou)return;recarregou=true;location.reload();});
 }
 
 /* ---------- demonstração ---------- */
