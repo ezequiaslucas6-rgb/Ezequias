@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.11.0';
+const VERSAO='3.11.1';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -396,6 +396,11 @@ function vAjustes(){
      '<div class="err" id="aj-err"></div><div class="actions"><button class="btn" id="aj-salvar">Salvar ajustes</button></div></div>';
   h+='<div class="h2row"><h2>Gastos fixos mensais</h2><button class="link" id="rec-novo">+ Gasto fixo</button></div><div class="card list">'+
      (S.recorrentes.length?S.recorrentes.map(r=>'<button class="item" data-rec="'+r.id+'">'+icone(r.cat)+'<div style="min-width:0"><div class="d">'+esc(r.desc)+'</div><div class="small muted sm">'+tag(r.quem)+' todo dia '+r.dia+' · '+esc(r.cat)+(r.ativo?'':' · pausado')+'</div></div><div class="val num">'+brl(r.valor)+'</div></button>').join(''):'<div class="empty"><b>Nenhum gasto fixo</b>Cadastre aluguel, internet e assinaturas para entrarem todo mês.</div>')+'</div>';
+  h+='<h2>Privacidade e avisos</h2><div class="card small"><div class="kv" style="padding-top:0"><span>Ocultar valores na tela</span><button class="btn ghost" id="aj-oculto" style="flex:0 0 auto;padding:8px 14px">'+(S.oculto?'Mostrar':'Ocultar')+'</button></div>'+
+     '<div class="kv"><span>Backup automático</span><b>diário, de madrugada</b></div>'+
+     '<div class="kv"><span>Aviso de vencimentos</span><b>manhã, no WhatsApp</b></div>'+
+     '<div class="kv"><span>Resumo do mês</span><b>dia 1º, no WhatsApp</b></div>'+
+     '<p class="muted" style="margin-bottom:0">Para mudar horários ou pausar avisos, é só pedir ao Muse no WhatsApp. Toque no símbolo R$ no topo para voltar aqui.</p></div>';
   h+='<h2>Planilha</h2><div class="card small"><p style="margin-top:0">Baixe todos os gastos, receitas e parcelas de cartão em CSV para abrir no Excel ou Google Planilhas.</p><button class="btn ghost" id="aj-csv" style="width:100%">Exportar planilha (CSV)</button></div>';
   h+='<h2>Sobre</h2><div class="card small"><p style="margin-top:0">Os lançamentos ficam no banco de dados do Neon, com o nome de quem lançou. O Muse faz backup diário, avisa vencimentos e manda o resumo do mês pelo WhatsApp. O app atualiza sozinho a cada 30 segundos.</p>'+
      '<button class="btn ghost" id="aj-atual" style="width:100%">Atualizar agora</button>'+
@@ -464,7 +469,7 @@ function bind(){
   document.querySelectorAll('[data-conta]').forEach(b=>b.onclick=()=>abrirConta(S.contas.find(c=>c.grupo===b.dataset.conta)));
   on('#ct-nova',()=>novaConta());
   on('#cc-novo',()=>abrirCartao(null));on('#cc-lancar',()=>abrirForm(null,{cartao:S.cartoes[0]&&S.cartoes[0].id}));
-  on('#tema',alternarPaleta);on('#sino',()=>{S.tab='inicio';render();const p=(S.contas||[]).filter(c=>!c.pago).length;toast(p?p+' conta(s) a pagar em aberto':'Nenhuma conta a pagar em aberto');});
+  on('#tema',alternarPaleta);on('#logo-ajustes',()=>{S.tab='ajustes';render();window.scrollTo(0,0);});on('#aj-oculto',()=>{S.oculto=!S.oculto;LS.set('oculto',S.oculto?'1':null);render();});on('#sino',()=>{S.tab='inicio';render();const p=(S.contas||[]).filter(c=>!c.pago).length;toast(p?p+' conta(s) a pagar em aberto':'Nenhuma conta a pagar em aberto');});
   document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>definirTema(b.dataset.tema));
   on('#olho',()=>{S.oculto=!S.oculto;LS.set('oculto',S.oculto?'1':null);render();});
 }
