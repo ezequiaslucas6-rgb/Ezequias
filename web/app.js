@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.11.7';
+const VERSAO='3.11.8';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -153,7 +153,7 @@ function topo(titulo,sub){
   const pal='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="8.5" cy="10" r="1" fill="currentColor"/><circle cx="12" cy="7.5" r="1" fill="currentColor"/><circle cx="15.5" cy="10" r="1" fill="currentColor"/><path d="M12 21c-1 0-1.6-.8-1.6-1.7 0-1.1 1-1.8 2.1-1.8H15a6 6 0 0 0 6-6"/></svg>';
   const engr='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
     const sino='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 8-3 8h18s-3-1-3-8"/><path d="M13.7 20a2 2 0 0 1-3.4 0"/></svg>';
-  return '<div class="brandrow"><button class="brandlogo" id="logo-ajustes" aria-label="Configurações" title="Configurações"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V7l5 6 4-4 7-5"/><path d="M15 4h5v5"/></svg></button><div><div class="brandname">Finanças <span class="pro">PRO</span></div>'+
+  return '<div class="brandrow"><button class="brandlogo" id="logo-ajustes" aria-label="Configurações" title="Configurações" style="padding:0;overflow:hidden;background:none"><img src="icons/logo.svg?v=3118" alt="" style="width:100%;height:100%;display:block;border-radius:inherit"></button><div><div class="brandname">Finanças <span class="pro">PRO</span></div>'+
   '<div class="brandsub">Muse AI sincronizado</div></div>'+
   '<div class="topicons"><button class="iconbtn" id="engrenagem" aria-label="Configurações">'+engr+'</button><button class="iconbtn" id="tema" aria-label="Trocar paleta de cores">'+pal+'</button>'+
   '<button class="iconbtn" id="sino" aria-label="Contas a pagar">'+sino+(pend?'<span class="dot"></span>':'')+'</button></div></div>'+
@@ -413,7 +413,7 @@ function vAjustes(){
 function gate(h){document.body.classList.add('gate');fecharForm();$('#app').innerHTML='<div class="gatebox">'+h+'</div>';}
 
 function telaServidor(){
-  gate('<div class="logo brandlogo" style="width:72px;height:72px;border-radius:22px;margin:0 auto"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V7l5 6 4-4 7-5"/><path d="M15 4h5v5"/></svg></div><h1>Minhas Finanças</h1><p class="muted">O app ainda não está ligado ao banco de dados. Preencha <b>neonDataApiUrl</b> e <b>neonAuthUrl</b> no arquivo <b>web/config.js</b> (veja o README).</p>'+
+  gate('<div class="logo" style="width:88px;height:88px;margin:0 auto"><img src="icons/logo.svg?v=3118" alt="Minhas Finanças" style="width:100%;height:100%;display:block;border-radius:24px"></div><h1>Minhas Finanças</h1><p class="muted">O app ainda não está ligado ao banco de dados. Preencha <b>neonDataApiUrl</b> e <b>neonAuthUrl</b> no arquivo <b>web/config.js</b> (veja o README).</p>'+
     '<button class="link" id="g-demo">Só quero ver uma demonstração</button>');
   $('#g-demo').onclick=()=>{S.api='demo';LS.set('api','demo');S.me={id:'Eu',nome:'Eu'};S.token='demo';LS.set('me',JSON.stringify(S.me));LS.set('token','demo');iniciar();};
 }
@@ -427,7 +427,7 @@ async function telaLogin(info){
   }
   S.usuarios=info.usuarios.map(u=>({id:u.id,nome:u.nome}));
   let escolhido=null;
-  gate('<div class="logo brandlogo" style="width:72px;height:72px;border-radius:22px;margin:0 auto"><svg viewBox="0 0 24 24" width="44" height="44" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18V7l5 6 4-4 7-5"/><path d="M15 4h5v5"/></svg></div><h1>Quem é você?</h1><p class="muted">Cada um entra com o seu PIN. Os dois veem todos os gastos da casa, com o nome de quem lançou.</p>'+
+  gate('<div class="logo" style="width:88px;height:88px;margin:0 auto"><img src="icons/logo.svg?v=3118" alt="Minhas Finanças" style="width:100%;height:100%;display:block;border-radius:24px"></div><h1>Quem é você?</h1><p class="muted">Cada um entra com o seu PIN. Os dois veem todos os gastos da casa, com o nome de quem lançou.</p>'+
     '<div class="users">'+info.usuarios.map((u,i)=>'<button class="ubtn" data-u="'+esc(u.id)+'" aria-pressed="false" style="--c:var(--p'+(i%2)+')"><span class="av">'+ini(u.nome)+'</span>'+esc(u.nome)+(u.configurado?'':'<span class="small muted" style="font-weight:500">sem PIN</span>')+'</button>').join('')+'</div>'+
     '<label class="lab" for="g-pin">PIN</label><input class="inp pin" id="g-pin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" disabled>'+
     '<div class="err" id="g-err"></div><div class="actions"><button class="btn" id="g-ok" disabled>Entrar</button></div>'+
