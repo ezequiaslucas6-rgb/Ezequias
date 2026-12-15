@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.8.1';
+const VERSAO='3.9.0';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -46,17 +46,19 @@ let S={contas:null,lanc:[],recorrentes:[],guia:[],cartoes:[],compras:[],temCarto
   me:LS.json('me'),token:LS.get('token'),oculto:LS.get('oculto')==='1',tema:LS.get('tema')||'auto',api:LS.get('api')==='demo'?'demo':API_URL,offline:false,sync:0,pronto:false};
 const DEMO_MODE=()=>S.api==='demo';
 
-/* ---------- tema: 'auto' segue o celular; 'claro'/'escuro' fixam ---------- */
-const ESCURO_SO=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
-function escuroAgora(){return S.tema==='escuro'||(S.tema==='auto'&&!!(ESCURO_SO&&ESCURO_SO.matches));}
+/* ---------- visual: paletas do dashboard (obsidian/indigo/daylight) ---------- */
+const PALETAS=[['obsidian','Midnight Cyan & Mint','Obsidiana profundo com ciano elétrico','linear-gradient(135deg,#0E7490,#06B6D4 55%,#10B981)','#090D16'],
+  ['indigo','Royal Indigo & Gold','Índigo sofisticado com detalhes dourados','linear-gradient(135deg,#4338CA,#A855F7 55%,#F59E0B)','#0D0B1E'],
+  ['daylight','Clean Daylight','Claro, azul oceano e verde-menta','linear-gradient(135deg,#0284C7,#0D9488)','#F1F5F9']];
+function paletaAtual(){return PALETAS.some(p=>p[0]===S.tema)?S.tema:(S.tema==='claro'?'daylight':'obsidian');}
+function escuroAgora(){return paletaAtual()!=='daylight';}
 function aplicarTema(){
-  const r=document.documentElement;
-  if(S.tema==='auto')r.removeAttribute('data-theme');else r.setAttribute('data-theme',S.tema==='escuro'?'dark':'light');
-  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=escuroAgora()?'#0E1513':'#0E6B55';
+  const p=paletaAtual();document.documentElement.setAttribute('data-palette',p);
+  const m=document.querySelector('meta[name="theme-color"]');if(m)m.content=PALETAS.find(x=>x[0]===p)[4];
 }
-function definirTema(t){S.tema=t;LS.set('tema',t==='auto'?null:t);aplicarTema();if(S.pronto)render();}
+function definirTema(t){S.tema=t;LS.set('tema',t);aplicarTema();if(S.pronto)render();}
+function alternarPaleta(){const i=PALETAS.findIndex(p=>p[0]===paletaAtual());definirTema(PALETAS[(i+1)%PALETAS.length][0]);}
 aplicarTema();
-if(ESCURO_SO&&ESCURO_SO.addEventListener)ESCURO_SO.addEventListener('change',()=>{if(S.tema==='auto'){aplicarTema();if(S.pronto&&!F)render();}});
 
 /* ---------- API ---------- */
 async function api(acao,dados){
@@ -144,7 +146,7 @@ function render(){
 }
 function topo(titulo){
   return '<div class="top"><div class="hello">'+titulo+'</div>'+
-  '<button class="tema" id="tema" aria-label="'+(escuroAgora()?'Usar tema claro':'Usar tema escuro')+'">'+(escuroAgora()?SOL:LUA)+'</button>'+
+  '<button class="tema" id="tema" aria-label="Trocar paleta de cores">'+(escuroAgora()?SOL:LUA)+'</button>'+
   '<div class="month"><button data-m="-1" aria-label="Mês anterior">‹</button><b>'+mesNome(S.mes)+'</b><button data-m="1" aria-label="Próximo mês">›</button></div></div>'+
   (DEMO_MODE()?'<div class="banner">Modo demonstração com dados de exemplo. Nada é salvo de verdade.</div>':'')+
   (S.offline?'<div class="banner off">Sem conexão com o banco de dados. Mostrando os últimos dados salvos no aparelho.</div>':'');
@@ -335,8 +337,8 @@ function vAjustes(){
   const me=pessoa(S.me&&S.me.id);
   let h='<div class="top"><div class="hello">Ajustes</div><button class="tema" id="tema" aria-label="'+(escuroAgora()?'Usar tema claro':'Usar tema escuro')+'">'+(escuroAgora()?SOL:LUA)+'</button></div>';
   h+='<div class="card prow"><div class="av" style="--c:'+me.cor+'">'+ini(me.nome)+'</div><div><b>'+esc(me.nome)+'</b><div class="small muted">Seus lançamentos aparecem com o seu nome para os dois.</div></div><button class="btn ghost" id="aj-sair" style="flex:0 0 auto;padding:10px 14px">Sair</button></div>';
-  h+='<h2>Aparência</h2><div class="card"><div class="seg" id="aj-tema">'+[['auto','Automático'],['claro','Claro'],['escuro','Escuro']].map(([v,n])=>'<button type="button" data-tema="'+v+'" aria-pressed="'+(S.tema===v)+'"'+(S.tema===v?' style="background:var(--brand)"':'')+'>'+n+'</button>').join('')+'</div>'+
-     '<div class="small muted" style="margin-top:8px">Automático segue o tema do celular. Também dá para trocar pelo botão '+(escuroAgora()?'do sol':'da lua')+' no topo das telas.</div></div>';
+  h+='<h2>Aparência</h2><div class="card"><div class="paletas">'+PALETAS.map(p=>'<button type="button" class="paleta" data-tema="'+p[0]+'" aria-pressed="'+(paletaAtual()===p[0])+'"><span class="amostra" style="background:'+p[3]+'"></span><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></button>').join('')+'</div>'+
+     '<div class="small muted" style="margin-top:10px">Toque numa paleta para aplicar na hora. O botão no topo das telas alterna entre elas.</div></div>';
   h+='<h2>Renda e metas da casa</h2><div class="card"><label class="lab" for="aj-renda" style="margin-top:0">Renda mensal (somando os dois)</label><input class="inp num" id="aj-renda" inputmode="decimal" value="'+String(S.renda).replace('.',',')+'">'+
      '<label class="lab">Metas da regra (em %)</label><div class="seg">'+
      TIPOS.map((t,i)=>'<div><div class="small muted" style="margin-bottom:4px">'+t+'</div><input class="inp num" id="aj-m'+i+'" inputmode="numeric" value="'+Math.round((S.metas[i]||0)*100)+'"></div>').join('')+'</div>'+
@@ -411,7 +413,7 @@ function bind(){
   document.querySelectorAll('[data-conta]').forEach(b=>b.onclick=()=>abrirConta(S.contas.find(c=>c.grupo===b.dataset.conta)));
   on('#ct-nova',()=>novaConta());
   on('#cc-novo',()=>abrirCartao(null));on('#cc-lancar',()=>abrirForm(null,{cartao:S.cartoes[0]&&S.cartoes[0].id}));
-  on('#tema',()=>definirTema(escuroAgora()?'claro':'escuro'));
+  on('#tema',alternarPaleta);
   document.querySelectorAll('[data-tema]').forEach(b=>b.onclick=()=>definirTema(b.dataset.tema));
   on('#olho',()=>{S.oculto=!S.oculto;LS.set('oculto',S.oculto?'1':null);render();});
 }
