@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.8.0';
+const VERSAO='3.8.1';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -257,7 +257,7 @@ function cardCartoes(){
     h+='<button class="ccard" data-cartao="'+c.id+'" style="background:'+b.fundo+'"><div class="logo" style="background:'+b.selo+'">'+b.marca+'</div>'+
       '<div style="min-width:0"><div class="cn"><span>'+esc(c.nome)+'</span>'+(c.dono?'<span class="own">'+esc(pessoa(c.dono).nome)+'</span>':'')+'</div>'+
       '<div class="cbar"><i style="width:'+p+'%;background:'+alerta+'"></i></div>'+
-      '<div class="cu num">Livre <b>'+brl0(livre)+'</b> de '+(S.oculto?'••••':c.limite.toLocaleString('pt-BR',{maximumFractionDigits:0}))+(c.dia_vencimento?' · vence dia '+c.dia_vencimento:'')+'</div></div>'+
+      '<div class="cu num">Livre <b>'+brl0(livre)+'</b> de '+(S.oculto?'••••':c.limite.toLocaleString('pt-BR',{maximumFractionDigits:0}))+(c.dia_vencimento?' · vence dia '+c.dia_vencimento:'')+(c.dia_fechamento?' · fecha dia '+c.dia_fechamento:'')+'</div></div>'+
       '<div class="cf num">'+brl(fat[i])+'<small>fatura</small></div></button>';});
   return h+'</div><button class="btn ghost lancar" id="cc-lancar">'+SVG(ICON['Dívidas'],20)+' Lançar compra no cartão</button></div>';
 }
@@ -568,6 +568,7 @@ function abrirCartao(c){
     '<label class="lab" for="k-nome">Nome do cartão</label><input class="inp" id="k-nome" maxlength="60" placeholder="Ex.: Nubank" value="'+esc(c?c.nome:'')+'">'+
     '<label class="lab" for="k-lim">Limite (R$)</label><input class="inp num" id="k-lim" inputmode="decimal" placeholder="0,00" value="'+(c?c.limite.toFixed(2).replace('.',','):'')+'">'+
     '<label class="lab" for="k-venc">Dia do vencimento da fatura</label><input class="inp num" id="k-venc" inputmode="numeric" placeholder="Ex.: 10 (opcional)" value="'+(c&&c.dia_vencimento?c.dia_vencimento:'')+'">'+
+    '<label class="lab" for="k-fecha">Dia do fechamento da fatura</label><input class="inp num" id="k-fecha" inputmode="numeric" placeholder="Ex.: 2 (opcional)" value="'+(c&&c.dia_fechamento?c.dia_fechamento:'')+'">'+
     '<span class="lab">De quem é</span><div class="seg" id="k-dono">'+donos.map(p=>'<button type="button" data-d="'+esc(p.id)+'" data-cor="'+p.cor+'">'+esc(p.nome)+'</button>').join('')+'</div>';
   if(c){
     const u=usado(c.id,S.mes);
@@ -594,12 +595,13 @@ function abrirCartao(c){
     try{receber(await api('cartao_excluir',{id:c.id}));fecharForm();render();toast('Cartão excluído');}
     catch(e){if(!F)return;$('#k-err').textContent=e.message;b.disabled=false;}};
   $('#k-ok').onclick=async()=>{
-    const nome=$('#k-nome').value.trim(),lim=$('#k-lim').value.trim()===''?0:parseValor($('#k-lim').value),venc=$('#k-venc').value.trim();
+    const nome=$('#k-nome').value.trim(),lim=$('#k-lim').value.trim()===''?0:parseValor($('#k-lim').value),venc=$('#k-venc').value.trim(),fecha=$('#k-fecha').value.trim();
     if(venc!==''&&(!/^\d{1,2}$/.test(venc)||+venc<1||+venc>31)){$('#k-err').textContent='Dia de vencimento precisa ser de 1 a 31.';return;}
+    if(fecha!==''&&(!/^\d{1,2}$/.test(fecha)||+fecha<1||+fecha>31)){$('#k-err').textContent='Dia de fechamento precisa ser de 1 a 31.';return;}
     if(!nome){$('#k-err').textContent='Informe o nome do cartão.';return;}
     if(!(lim>=0)||lim>=1e8){$('#k-err').textContent='Confira o limite.';return;}
     const b=$('#k-ok');b.disabled=true;b.textContent='Salvando…';
-    try{receber(await api('cartao_salvar',{id:c?c.id:null,nome,dono:F.dono,limite:Math.round(lim*100)/100,dia_vencimento:venc}));fecharForm();render();toast('Cartão salvo');}
+    try{receber(await api('cartao_salvar',{id:c?c.id:null,nome,dono:F.dono,limite:Math.round(lim*100)/100,dia_vencimento:venc,dia_fechamento:fecha}));fecharForm();render();toast('Cartão salvo');}
     catch(e){if(!F)return;$('#k-err').textContent=e.message;b.disabled=false;b.textContent='Tentar de novo';}
   };
 }
@@ -840,7 +842,7 @@ function demoCall(acao,a){
   if(acao==='recorrente_salvar'){const r={desc:a.desc,cat:a.cat,sub:a.sub||'',tipo:a.tipo,valor:a.valor,dia:a.dia,ativo:a.ativo!==false};
     if(a.id)Object.assign(DEMO.recorrentes.find(x=>x.id===a.id),r);else DEMO.recorrentes.push(Object.assign({id:novoId(DEMO.recorrentes),quem:S.me.id},r));}
   if(acao==='recorrente_excluir')DEMO.recorrentes=DEMO.recorrentes.filter(x=>x.id!==a.id);
-  if(acao==='cartao_salvar'){const c={nome:a.nome,dono:a.dono||'',limite:a.limite,dia_vencimento:a.dia_vencimento?+a.dia_vencimento:null};
+  if(acao==='cartao_salvar'){const c={nome:a.nome,dono:a.dono||'',limite:a.limite,dia_vencimento:a.dia_vencimento?+a.dia_vencimento:null,dia_fechamento:a.dia_fechamento?+a.dia_fechamento:null};
     if(a.id)Object.assign(DEMO.cartoes.find(x=>x.id===a.id),c);else DEMO.cartoes.push(Object.assign({id:novoId(DEMO.cartoes)},c));}
   if(acao==='cartao_excluir'){DEMO.cartoes=DEMO.cartoes.filter(x=>x.id!==a.id);DEMO.compras=DEMO.compras.filter(x=>x.cartao!==a.id);}
   if(acao==='compra_salvar'){const c={cartao:a.cartao,mes:a.mes,data:a.data,desc:a.desc,cat:a.cat,sub:a.sub,tipo:a.tipo,valor:a.valor,parcelas:a.parcelas};

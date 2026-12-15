@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.recorrentes (
 );
 
 ALTER TABLE public.cartoes ADD COLUMN IF NOT EXISTS dia_vencimento integer;
+ALTER TABLE public.cartoes ADD COLUMN IF NOT EXISTS dia_fechamento integer;
 DO $$ BEGIN
   ALTER TABLE public.cartoes ADD CONSTRAINT cartoes_dia_vencimento_check CHECK (dia_vencimento IS NULL OR dia_vencimento BETWEEN 1 AND 31);
 EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -78,7 +79,7 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' A
     'metas', (select to_jsonb(metas) from ajustes where id = 1),
     'usuarios', (select jsonb_agg(jsonb_build_object('id', id, 'nome', nome) order by id desc) from usuarios),
     'cartoes', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'nome', nome, 'dono', coalesce(dono, ''),
-        'limite', limite, 'dia_vencimento', dia_vencimento) order by ordem, id) from cartoes), '[]'::jsonb),
+        'limite', limite, 'dia_vencimento', dia_vencimento, 'dia_fechamento', dia_fechamento) order by ordem, id) from cartoes), '[]'::jsonb),
     'compras', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'cartao', cartao_id, 'mes', to_char(mes, 'YYYY-MM'),
         'data', to_char(data, 'YYYY-MM-DD'), 'desc', descricao, 'cat', categoria, 'sub', subcategoria, 'tipo', tipo,
         'valor', valor, 'parcelas', parcelas, 'quem', coalesce(quem, '')) order by mes, id)
@@ -186,12 +187,12 @@ begin
         raise exception 'Dono do cartão desconhecido.';
       end if;
       if coalesce(a->>'id', '') = '' then
-        insert into cartoes (nome, dono, limite, dia_vencimento, ordem)
-        values (left(trim(a->>'nome'), 60), nullif(a->>'dono', ''), round((a->>'limite')::numeric, 2), nullif(a->>'dia_vencimento', '')::int,
+        insert into cartoes (nome, dono, limite, dia_vencimento, dia_fechamento, ordem)
+        values (left(trim(a->>'nome'), 60), nullif(a->>'dono', ''), round((a->>'limite')::numeric, 2), nullif(a->>'dia_vencimento', '')::int, nullif(a->>'dia_fechamento', '')::int,
                 coalesce((select max(ordem) from cartoes), 0) + 1);
       else
         update cartoes set nome = left(trim(a->>'nome'), 60), dono = nullif(a->>'dono', ''),
-               limite = round((a->>'limite')::numeric, 2), dia_vencimento = nullif(a->>'dia_vencimento', '')::int
+               limite = round((a->>'limite')::numeric, 2), dia_vencimento = nullif(a->>'dia_vencimento', '')::int, dia_fechamento = nullif(a->>'dia_fechamento', '')::int
          where id = (a->>'id')::bigint;
         if not found then raise exception 'Esse cartão não existe mais. Atualize e tente de novo.'; end if;
       end if;
