@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.10.1';
+const VERSAO='3.11.0';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -144,7 +144,7 @@ function render(){
   document.body.classList.remove('gate');
   document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-current',t.dataset.tab===S.tab));
   const ativo=document.activeElement,id=ativo&&ativo.id,pos=ativo&&ativo.selectionStart;
-  const v={inicio:vInicio,extrato:vExtrato,relatorios:vRel,ajustes:vAjustes}[S.tab]();
+  const v={inicio:vInicio,extrato:vExtrato,relatorios:vRel,projecao:vProj,ajustes:vAjustes}[S.tab]();
   $('#app').innerHTML=v;bind();
   if(id&&$('#'+id)){const n=$('#'+id);n.focus();if(pos!=null&&n.setSelectionRange)try{n.setSelectionRange(pos,pos);}catch(_){}}
 }
@@ -342,6 +342,47 @@ function vRel(){
   h+='<h2>Onde mais gastou</h2><div class="card">'+(top.length?top.map(([k,v],i)=>'<div class="kv"><span>'+(i+1)+'. '+esc(k)+'</span><b class="num">'+brl(v)+'</b></div>').join(''):vazio())+'</div>';
   return h;
 }
+
+function vProj(){
+  let h=topo('Projeção','Metas e saúde financeira');
+  const atual=mesDe(isoHoje()),renda=rendaMes(S.mes),L=doMes(S.mes),gasto=soma(L);
+  const fixos=soma(S.recorrentes.filter(r=>r.ativo));
+  // próximos 6 meses: renda conhecida x compromissos (parcelas + fixos)
+  let acum=0,rows='';
+  for(let i=0;i<6;i++){const m=somaMes(atual,i),r=rendaMes(m);
+    const parc=soma(parcelasDoMes(m)),comp=parc+fixos,livre=r-comp;acum+=livre;
+    rows+='<div class="kv"><span style="text-transform:capitalize">'+MES3[+m.slice(5)-1]+' '+m.slice(0,4)+'<div class="small muted">renda '+brl0(r)+' · compromissos '+brl0(comp)+'</div></span><b class="num" style="color:'+(livre<0?'var(--neg)':'var(--pos)')+'">'+brl0(livre)+'</b></div>';}
+  h+='<h2>Próximos 6 meses</h2><div class="card">'+rows+
+     '<div class="kv"><span><b>Livre acumulado em 6 meses</b><div class="small muted">antes dos gastos do dia a dia</div></span><b class="num" style="color:'+(acum<0?'var(--neg)':'var(--pos)')+'">'+brl(acum)+'</b></div></div>';
+  // metas 50-30-20
+  const porTipo=t=>soma(L.filter(l=>tipoReal(l)===t));
+  const nec=porTipo('Necessidade'),des=porTipo('Desejo'),pou=porTipo('Poupança/Dívida');
+  const meta=(nome,valor,alvo)=>{const pct=renda?valor/renda*100:0,ok=pct<=alvo;
+    return '<div class="kv"><span>'+nome+'<div class="small muted">'+brl(valor)+' · '+pct.toFixed(0)+'% da renda (meta até '+alvo+'%)</div></span><b class="num" style="color:'+(ok?'var(--pos)':'var(--neg)')+'">'+(ok?'✓ dentro':'acima')+'</b></div>';};
+  h+='<h2>Metas do mês (regra 50-30-20)</h2><div class="card">'+
+     meta('Necessidades',nec,50)+meta('Desejos',des,30)+
+     '<div class="kv"><span>Guardar / pagar dívida<div class="small muted">meta: guardar '+brl(renda*.2)+' (20% da renda)</div></span><b class="num">'+brl(pou)+'</b></div>'+
+     '<div class="kv"><span><b>Podem gastar sem estourar</b><div class="small muted">renda − gasto lançado − reserva de 20%</div></span><b class="num" style="color:'+(renda-gasto-renda*.2<0?'var(--neg)':'var(--pos)')+'">'+brl(renda-gasto-renda*.2)+'</b></div></div>';
+  // onde gasta mais / menos
+  const cats={};L.forEach(l=>{cats[l.cat]=(cats[l.cat]||0)+l.valor;});
+  const ord=Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  h+='<h2>Onde estão gastando</h2><div class="card cats">'+(ord.length?ord.map(([k,v])=>
+     '<div class="cat" style="grid-template-columns:1fr auto"><div>'+esc(k)+'<div class="mini" style="height:8px;margin:4px 0 0"><i style="width:'+(gasto?v/gasto*100:0)+'%;background:'+corCat(k)+'"></i></div></div><div class="val num">'+brl(v)+'<div class="small muted">'+(gasto?(v/gasto*100).toFixed(0):0)+'%</div></div></div>').join(''):vazio())+'</div>';
+  // saúde financeira: dicas pelos números
+  const dicas=[];
+  const parcMes=soma(parcelasDoMes(S.mes));
+  if(renda&&parcMes/renda>.3)dicas.push('As parcelas de cartão consomem '+(parcMes/renda*100).toFixed(0)+'% da renda do mês. Evitem novas compras parceladas até caírem abaixo de 30%.');
+  S.cartoes.forEach(c=>{const u=c.limite?usado(c.id,S.mes)/c.limite*100:0;
+    if(u>=90)dicas.push('O cartão '+c.nome+' está com '+u.toFixed(0)+'% do limite usado. Priorizem pagar a fatura em dia para não travar o limite.');});
+  if(renda&&fixos/renda>.3)dicas.push('Os gastos fixos somam '+brl(fixos)+' ('+(fixos/renda*100).toFixed(0)+'% da renda). Revisem assinaturas que não usam.');
+  if(ord.length)dicas.push('A maior categoria é '+ord[0][0]+' ('+brl(ord[0][1])+'). Um corte de 10% aí libera '+brl(ord[0][1]*.1)+' por mês.');
+  if(renda-gasto>0)dicas.push('O mês está no azul em '+brl(renda-gasto)+'. Separem pelo menos '+brl(renda*.2)+' para a reserva antes de gastar o restante.');
+  else dicas.push('O mês está no vermelho em '+brl(gasto-renda)+'. Cortem primeiro os Desejos ('+brl(des)+') até voltar ao azul.');
+  dicas.push('Meta de reserva: juntar 3 meses de renda ('+brl(renda*3)+'). Guardando 20% ao mês, levam cerca de 15 meses.');
+  h+='<h2>Para melhorar a saúde financeira</h2><div class="card">'+dicas.map(d=>'<div class="kv"><span>'+esc(d)+'</span></div>').join('')+'</div>';
+  return h;
+}
+
 
 function vAjustes(){
   const me=pessoa(S.me&&S.me.id);
