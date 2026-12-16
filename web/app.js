@@ -1,6 +1,6 @@
 (function(){
 'use strict';
-const VERSAO='3.11.10';
+const VERSAO='3.11.11';
 const SYNC_MS=30000;
 const CFG=Object.assign({},window.FINANCAS_CONFIG);
 const NEON_API_URL=CFG.neonDataApiUrl?CFG.neonDataApiUrl.replace(/\/+$/,'')+'/rpc/api':'';
@@ -391,7 +391,7 @@ function vAjustes(){
   h+='<div class="card prow"><div class="av" style="--c:'+me.cor+'">'+ini(me.nome)+'</div><div><b>'+esc(me.nome)+'</b><div class="small muted">Seus lançamentos aparecem com o seu nome para os dois.</div></div><button class="btn ghost" id="aj-sair" style="flex:0 0 auto;padding:10px 14px">Sair</button></div>';
   h+='<h2>Aparência</h2><div class="card"><div class="paletas">'+PALETAS.map(p=>'<button type="button" class="paleta" data-tema="'+p[0]+'" aria-pressed="'+(paletaAtual()===p[0])+'"><span class="amostra" style="background:'+p[3]+'"></span><span><b>'+p[1]+'</b><small>'+p[2]+'</small></span></button>').join('')+'</div>'+
      '<div class="small muted" style="margin-top:10px">Toque numa paleta para aplicar na hora. O botão no topo das telas alterna entre elas.</div></div>';
-  h+='<h2>Renda e metas da casa</h2><div class="card"><label class="lab" for="aj-renda" style="margin-top:0">Renda mensal (somando os dois)</label><input class="inp num" id="aj-renda" inputmode="decimal" value="'+String(S.renda).replace('.',',')+'">'+
+  h+='<h2>Renda e metas da casa</h2><div class="card"><label class="lab" for="aj-renda" style="margin-top:0">Renda base mensal (só o salário do Ezequias)</label><input class="inp num" id="aj-renda" inputmode="decimal" value="'+String(S.renda).replace('.',',')+'"><div class="small muted" style="margin-top:8px">Não some os dois aqui: o seguro-desemprego da Jaine e o VA já entram como receitas extras e o app soma sozinho na renda do mês.</div>'+
      '<label class="lab">Metas da regra (em %)</label><div class="seg">'+
      TIPOS.map((t,i)=>'<div><div class="small muted" style="margin-bottom:4px">'+t+'</div><input class="inp num" id="aj-m'+i+'" inputmode="numeric" value="'+Math.round((S.metas[i]||0)*100)+'"></div>').join('')+'</div>'+
      '<div class="err" id="aj-err"></div><div class="actions"><button class="btn" id="aj-salvar">Salvar ajustes</button></div></div>';
