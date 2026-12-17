@@ -16,7 +16,7 @@ Muse no WhatsApp ──────────┘ lança, lembra vencimentos, b
 
 ## O que o app faz
 
-- **Início:** saldo da casa, renda do mês (base + receitas extras), gasto do mês, regra 50-30-20, categorias, gasto por dia, cartões/faturas e contas a pagar.
+- **Início:** sobra do mês, **saldo em conta** por conta (dinheiro real, separado da sobra do mês; toque numa conta para ajustar), renda do mês (base + receitas extras), gasto do mês, regra 50-30-20, categorias, gasto por dia, cartões/faturas e contas a pagar.
 - **Lançamentos:** gastos à vista/Pix, compras no cartão (total ou por parcela, mês da 1ª parcela) e **receitas extras** (salário, extra, venda, reembolso).
 - **Gastos fixos mensais:** aluguel, internet, assinaturas etc. entram automaticamente todo mês no dia escolhido (Ajustes → Gastos fixos, ou “Repetir todo mês” ao lançar).
 - **Cartões:** limite, dono, **dia de vencimento da fatura**, fatura do mês e limite livre. O Muse avisa antes do vencimento.
@@ -39,6 +39,7 @@ Muse no WhatsApp ──────────┘ lança, lembra vencimentos, b
 | `neon.ts` | Configuração Neon Auth + Data API |
 | `neon/02-permissoes-data-api.sql` | Permissões mínimas da Data API |
 | `neon/03-melhorias.sql` | Receitas, gastos fixos, vencimento de cartão e remoção do assistente antigo |
+| `neon/08-saldo-contas.sql` | Saldo em conta por conta (`contas_saldo`, ação `saldo_salvar`) |
 | `supabase/migrations/` | Histórico do schema original (antes da migração para o Neon) |
 | `.github/workflows/` | `pages.yml` publica o site; `apk.yml` gera o APK |
 
